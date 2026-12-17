@@ -3,5 +3,11 @@
     "app/[transport]/route.ts": {
       "maxDuration": 60
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/usage-retention",
+      "schedule": "17 3 * * *"
+    }
+  ]
 }
