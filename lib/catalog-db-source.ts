@@ -11,7 +11,7 @@ import { buildTrackingUrl, alnumKey, type BodyClass } from "./catalog-db/normali
 import { pictureShowsListingColour } from "./stock-photo-sources";
 import { modelFacets, allModelNames, trimFacets, rowByVin, searchRows, stockPhotos, valueComparables, type DbRow, type Queryable, type ValueGroupKey } from "./catalog-db/search";
 import { cleanConnectionString } from "./catalog-db/conn";
-import { noteDbFailure } from "./db-failure";
+import { noteDbFailure, classifyDbError, type DbFailureStage } from "./db-failure";
 import { addStageMs } from "./stage-timer";
 
 export function catalogDbConfigured(): boolean {
@@ -108,11 +108,28 @@ function modelsFor(q: ListingsQuery): string[] | null {
 export const CATALOG_SERVICE_ERROR = "Our car database is on a coffee break.";
 const SERVICE_ERROR = CATALOG_SERVICE_ERROR;
 
+// One retry for the buyer-facing reads (23 Dec 2026, approved by André). The database sleeps after 5 idle minutes, and the first query after it wakes can run past
+// query_timeout while the cache is still cold. Only timeouts and dropped connections are tried again, only once, and only for read-only lookups, never for writes.
+const RETRYABLE = new Set(["connect_timeout", "query_timeout", "connection_ended"]);
+async function readWithRetry<T>(stage: DbFailureStage, run: (db: Queryable) => Promise<T>): Promise<T> {
+  const db = () => getPool() as unknown as Queryable;
+  const t0 = Date.now();
+  try {
+    return await run(db());
+  } catch (e) {
+    if (!RETRYABLE.has(classifyDbError(e).cls)) throw e;
+    noteDbFailure(stage, e, t0, pool);
+    const out = await run(db()); // a second failure reaches the caller, which records it and answers as before
+    console.warn(`[db-retry] stage=${stage} recovered ms=${Math.max(0, Date.now() - t0)}`);
+    return out;
+  }
+}
+
 export async function searchCatalogDbListings(q: ListingsQuery): Promise<ListingsResponse> {
   if (!catalogDbConfigured() && !pool) return { data: [], total: 0, source: "catalog_db", error: SERVICE_ERROR };
   const t0 = Date.now();
   try {
-    const res = await searchRows(getPool() as unknown as Queryable, q, modelsFor(q));
+    const res = await readWithRetry("search", (db) => searchRows(db, q, modelsFor(q)));
     return { data: res.rows.map(rowToListing), total: res.total, source: "catalog_db", localApplied: res.localApplied };
   } catch (e) {
     noteDbFailure("search", e, t0, pool);
@@ -127,7 +144,7 @@ export async function lookupCatalogDbVin(vin: string): Promise<VinLookup> {
   if (!catalogDbConfigured() && !pool) return { status: "error" };
   const t0 = Date.now();
   try {
-    const row = await rowByVin(getPool() as unknown as Queryable, vin);
+    const row = await readWithRetry("vin", (db) => rowByVin(db, vin));
     return row ? { status: "found", listing: rowToListing(row) } : { status: "absent" };
   } catch (e) {
     noteDbFailure("vin", e, t0, pool);
@@ -144,7 +161,7 @@ export async function catalogDbModelFacets(q: ListingsQuery, limit?: number): Pr
   if (!catalogDbConfigured() && !pool) return [];
   const t0 = Date.now();
   try {
-    return await modelFacets(getPool() as unknown as Queryable, q, limit);
+    return await readWithRetry("model_facets", (db) => modelFacets(db, q, limit));
   } catch (e) {
     noteDbFailure("model_facets", e, t0, pool);
     return [];
@@ -155,7 +172,7 @@ export async function catalogDbTrimFacets(q: ListingsQuery, limit?: number): Pro
   if (!catalogDbConfigured() && !pool) return [];
   const t0 = Date.now();
   try {
-    return await trimFacets(getPool() as unknown as Queryable, q, modelsFor(q), limit);
+    return await readWithRetry("trim_facets", (db) => trimFacets(db, q, modelsFor(q), limit));
   } catch (e) {
     noteDbFailure("trim_facets", e, t0, pool);
     return [];
