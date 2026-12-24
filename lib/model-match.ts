@@ -19,6 +19,8 @@
  * - A less-specific actual (e.g. "RAV4" for a requested "RAV4 Hybrid")
  *   never satisfies a more-specific request -> false.
  * - Case/punctuation differences don't matter.
+ * - The listing's own make may be written in front of the requested model
+ *   ("Mazda3" or "Mazda 3" for a model stored as "3"); see oneOptionSatisfies.
  * - `requested` may be a comma-separated OR list (the provider's native list
  *   syntax, e.g. "RAV4 Hybrid,CR-V Hybrid") — satisfied if ANY option in
  *   the list is satisfied.
@@ -38,11 +40,22 @@ function tokens(s: string): string[] {
   return normalized.length > 0 ? normalized.split(/\s+/) : [];
 }
 
-function oneOptionSatisfies(requestedOption: string, actual: string): boolean {
+function oneOptionSatisfies(requestedOption: string, actual: string, actualMake?: string): boolean {
   const reqTokens = tokens(requestedOption);
   if (reqTokens.length === 0) return false;
-  const actTokens = new Set(tokens(actual));
-  return reqTokens.every((t) => actTokens.has(t));
+  const actTokens = tokens(actual);
+  const actSet = new Set(actTokens);
+  if (reqTokens.every((t) => actSet.has(t))) return true;
+  // #85 (24 Dec 2026): a buyer or host may write the make into the model ("Mazda3", "Mazda 3") while the feed stores only "3".
+  // Only the listing's OWN make is removed from the front of the request, so a request for another make's model never gains a match.
+  // What is left must equal the actual model exactly when it is a single token ("3" must not match "CX-3"); with two or more
+  // tokens ("Silverado 1500") the usual directional subset rule applies, so a more specific actual model still satisfies it.
+  const makeTokens = actualMake == null ? [] : tokens(String(actualMake));
+  if (makeTokens.length === 0 || reqTokens.length <= makeTokens.length) return false;
+  if (!makeTokens.every((t, i) => reqTokens[i] === t)) return false;
+  const rest = reqTokens.slice(makeTokens.length);
+  if (rest.length === 1) return actTokens.length === 1 && actTokens[0] === rest[0];
+  return rest.every((t) => actSet.has(t));
 }
 
 /**
@@ -53,12 +66,13 @@ function oneOptionSatisfies(requestedOption: string, actual: string): boolean {
  * despite the declared type, and a bare `.trim()`/`.toLowerCase()` throws
  * on it — same class of bug already fixed in diversity.ts).
  */
-export function modelSatisfiesRequested(requested: string, actual: unknown): boolean {
+export function modelSatisfiesRequested(requested: string, actual: unknown, actualMake?: unknown): boolean {
   if (actual == null || actual === "") return false;
   const actualStr = String(actual);
   const options = requested
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  return options.some((opt) => oneOptionSatisfies(opt, actualStr));
+  const makeStr = actualMake == null || actualMake === "" ? undefined : String(actualMake);
+  return options.some((opt) => oneOptionSatisfies(opt, actualStr, makeStr));
 }

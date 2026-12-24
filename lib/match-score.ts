@@ -122,7 +122,7 @@ function statedCriteriaFit(listing: VehicleListing, intent: ParsedIntent): numbe
   if (hc.yearMax != null) checks.push((v?.year ?? Infinity) <= hc.yearMax ? 1 : 0);
   if (hc.mileageMax != null) checks.push((rl?.miles ?? Infinity) <= hc.mileageMax ? 1 : 0);
   if (hc.make) checks.push(matchesAnyInList(v?.make, hc.make) ? 1 : 0);
-  if (hc.model) checks.push(modelSatisfiesRequested(hc.model, v?.model) ? 1 : 0);
+  if (hc.model) checks.push(modelSatisfiesRequested(hc.model, v?.model, v?.make) ? 1 : 0);
 
   let base = checks.length === 0 ? 1.0 : checks.reduce((sum, c) => sum + c, 0) / checks.length;
 

@@ -200,7 +200,7 @@ export function buildConstraintChecks(
     } else {
       checks.push({
         field: "model",
-        status: modelSatisfiesRequested(requested.model, actual.model) ? "verified" : "mismatch",
+        status: modelSatisfiesRequested(requested.model, actual.model, actual.make) ? "verified" : "mismatch",
         requested: requested.model,
         actual: actual.model,
       });

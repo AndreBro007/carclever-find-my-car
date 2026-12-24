@@ -99,10 +99,24 @@ export function rowToListing(r: DbRow): VehicleListing {
   };
 }
 
-function modelsFor(q: ListingsQuery): string[] | null {
+/**
+ * The model names to search for. When a make is given and a model starts with it ("Mazda3", "Mazda 3", "Mercedes-Benz GLC"), the model without the make
+ * is searched as well, because the feed stores the model alone ("3", "GLC"). The model as typed is always kept, so this can only add cars (#85, 24 Dec 2026).
+ */
+export function modelsFor(q: ListingsQuery): string[] | null {
   const given = (q.model ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (given.length) return given;
-  return null;
+  if (!given.length) return null;
+  const makes = (q.make ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const out = [...given];
+  for (const m of given) {
+    for (const mk of makes) {
+      if (m.length > mk.length && m.toLowerCase().startsWith(mk.toLowerCase()) && !/[a-z]/i.test(m.charAt(mk.length))) { // next character must not be a letter ("Mazdaspeed" is not "Mazda" + "speed")
+        const rest = m.slice(mk.length).replace(/^[\s\-_.]+/, "").trim();
+        if (rest && !out.some((o) => o.toLowerCase() === rest.toLowerCase())) out.push(rest);
+      }
+    }
+  }
+  return out;
 }
 
 export const CATALOG_SERVICE_ERROR = "Our car database is on a coffee break.";

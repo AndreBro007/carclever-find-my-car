@@ -35,7 +35,7 @@ export function verifyAgainstConstraints(listing: VehicleListing, query: Listing
   if (query.make && v?.make && !matchesAnyInList(v.make, query.make)) {
     violations.push("make");
   }
-  if (query.model && v?.model && !modelSatisfiesRequested(query.model, v.model)) {
+  if (query.model && v?.model && !modelSatisfiesRequested(query.model, v.model, v.make)) {
     violations.push("model");
   }
   if (query.priceMax != null && rl?.price != null && rl.price > query.priceMax) {
