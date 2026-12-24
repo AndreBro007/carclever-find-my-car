@@ -3,7 +3,7 @@
  * Thin facade so the route keeps its function names.
  */
 import type { VehicleListing, ListingsQuery, ListingsResponse } from "./listing-types";
-import { catalogDbModelFacets, catalogDbAllModelNames, catalogDbTrimFacets, getCatalogDbListing, lookupCatalogDbVin, searchCatalogDbListings, type VinLookup } from "./catalog-db-source";
+import { catalogDbModelFacets, catalogDbAllModelNames, catalogDbTrimFacets, catalogDbNoTrimCounts, getCatalogDbListing, lookupCatalogDbVin, searchCatalogDbListings, type VinLookup } from "./catalog-db-source";
 
 export function searchListingsLean(query: ListingsQuery): Promise<ListingsResponse> {
   return searchCatalogDbListings(query);
@@ -31,4 +31,9 @@ export function getModelFacets(query: ListingsQuery, limit?: number): Promise<Ar
 /** The trim names the database holds for the asked make and model (any price, nationwide), most common first. `limit` defaults to 12 (the no-match list); route trim resolution asks for all of them. */
 export function getTrimFacets(query: ListingsQuery, limit?: number): Promise<Array<{ value: string; count: number }>> {
   return catalogDbTrimFacets(query, limit);
+}
+
+/** How many cars of the asked make and model have no trim recorded, and how many there are in all (any price, nationwide); null when it cannot be read. */
+export function getNoTrimCounts(query: ListingsQuery): Promise<{ noTrim: number; total: number } | null> {
+  return catalogDbNoTrimCounts(query);
 }

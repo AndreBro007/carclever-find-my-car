@@ -9,7 +9,7 @@ import { Pool } from "pg";
 import type { VehicleListing, ListingsQuery, ListingsResponse } from "./listing-types";
 import { buildTrackingUrl, alnumKey, type BodyClass } from "./catalog-db/normalize";
 import { pictureShowsListingColour } from "./stock-photo-sources";
-import { modelFacets, allModelNames, trimFacets, rowByVin, searchRows, stockPhotos, valueComparables, type DbRow, type Queryable, type ValueGroupKey } from "./catalog-db/search";
+import { modelFacets, allModelNames, trimFacets, noTrimCounts, rowByVin, searchRows, stockPhotos, valueComparables, type DbRow, type Queryable, type ValueGroupKey } from "./catalog-db/search";
 import { cleanConnectionString } from "./catalog-db/conn";
 import { noteDbFailure, classifyDbError, type DbFailureStage } from "./db-failure";
 import { addStageMs } from "./stage-timer";
@@ -190,6 +190,18 @@ export async function catalogDbTrimFacets(q: ListingsQuery, limit?: number): Pro
   } catch (e) {
     noteDbFailure("trim_facets", e, t0, pool);
     return [];
+  }
+}
+
+/** Cars of the asked make and model with no trim recorded, and all cars of it (counts only); null when the database cannot answer, so the caller simply says nothing. */
+export async function catalogDbNoTrimCounts(q: ListingsQuery): Promise<{ noTrim: number; total: number } | null> {
+  if (!catalogDbConfigured() && !pool) return null;
+  const t0 = Date.now();
+  try {
+    return await readWithRetry("trim_facets", (db) => noTrimCounts(db, q, modelsFor(q)));
+  } catch (e) {
+    noteDbFailure("trim_facets", e, t0, pool);
+    return null;
   }
 }
 

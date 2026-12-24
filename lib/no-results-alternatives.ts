@@ -40,7 +40,7 @@ function pick(rows: VehicleListing[], max: number, distinctModels: boolean): Veh
   return out;
 }
 
-export async function buildNoResultsAlternatives(query: ListingsQuery, search: AlternativesSearch, opts: { trim?: string; unmet?: string; trimFacets?: () => Promise<Array<{ value: string; count: number }>>; modelFacets?: () => Promise<Array<{ value: string; count: number }>> } = {}): Promise<string> {
+export async function buildNoResultsAlternatives(query: ListingsQuery, search: AlternativesSearch, opts: { trim?: string; unmet?: string; trimFacets?: () => Promise<Array<{ value: string; count: number }>>; modelFacets?: () => Promise<Array<{ value: string; count: number }>>; noTrimCounts?: () => Promise<{ noTrim: number; total: number } | null> } = {}): Promise<string> {
   const make = one(query.make), model = one(query.model);
   if (!make) return "";
   const single = model && !model.includes(",") && !make.includes(",");
@@ -64,6 +64,14 @@ export async function buildNoResultsAlternatives(query: ListingsQuery, search: A
     if (single && opts.trim && opts.trimFacets) {
       const f = await opts.trimFacets().catch(() => []);
       if (f.length) trimList = `\n\nTrims we have for ${make} ${model}: ${f.map((x) => `${x.value} (${x.count})`).join(", ")}. If you meant one of these, ask for it by that exact name.`;
+    }
+    // #86 (24 Dec 2026): a trim was asked for but many cars of this model have no trim recorded, so the trim can never be confirmed for them. Say so with counts, and what to do.
+    if (single && opts.trim && opts.noTrimCounts) {
+      const c = await opts.noTrimCounts().catch(() => null);
+      if (c && c.noTrim > 0 && c.total > 0) {
+        const all = c.noTrim >= c.total ? `All ${c.total.toLocaleString("en-US")}` : `${c.noTrim.toLocaleString("en-US")} of the ${c.total.toLocaleString("en-US")}`;
+        trimList += `\n\n${all} ${condition}${make} ${model} cars we list have no trim recorded, so we cannot confirm "${opts.trim}" for them (they are not shown as matches). The cars below are the closest options; check the trim on the dealer's own listing.`;
+      }
     }
     if (single) {
       // 1. Same model and condition with the price limit removed.

@@ -271,6 +271,15 @@ export async function trimFacets(db: Queryable, q: ListingsQuery, models: string
   return r.rows.map((x) => ({ value: String(x.value), count: Number(x.count) }));
 }
 
+/** #86 (24 Dec 2026): how many cars of the asked make and model (any price, nationwide, same condition and years) carry no trim at all, out of all of them. Counts only. */
+export async function noTrimCounts(db: Queryable, q: ListingsQuery, models: string[] | null): Promise<{ noTrim: number; total: number }> {
+  const p = new Params();
+  const w = whereFor({ ...q, priceMin: undefined, priceMax: undefined, zip: undefined, state: undefined, trimIn: undefined }, models, p);
+  const r = await db.query(`SELECT count(*)::int AS total, (count(*) FILTER (WHERE l.trim IS NULL OR l.trim = ''))::int AS no_trim ${FROM} WHERE ${w.join(" AND ")}`, p.values);
+  const row = r.rows[0] ?? {};
+  return { noTrim: Number(row.no_trim ?? 0), total: Number(row.total ?? 0) };
+}
+
 /**
  * Stock photos for cars that have none of their own (23 Oct 2026): for each request, ONE photo of another listing of the same make, model and year (never the same VIN), preferring the
  * same colour, then the same trim, then a new car's photo (cleaner than a used car's). One query for all requests, using the (make_key, model_key, year) index. Only photos from the stock sources in lib/stock-photo-sources.ts qualify (a photo with text on it is never used). A request with no

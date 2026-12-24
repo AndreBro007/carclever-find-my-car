@@ -9,7 +9,7 @@ import { notListedLinksText, titleCaseMake } from "@/lib/vin-not-listed";
 import { buildComparison, comparisonText, comparisonTable, type CompareItem } from "@/lib/compare";
 import { closingExitLine, zeroResultsExitLine, sortByScoreThenDistance } from "@/lib/dead-end-links";
 import { attachNhtsaRatings } from "@/lib/nhtsa-ratings";
-import { searchListingsLean, getListingByVin, getModelFacets, getAllModelNames, getTrimFacets, lookupListingByVin } from "@/lib/listing-source";
+import { searchListingsLean, getListingByVin, getModelFacets, getAllModelNames, getTrimFacets, getNoTrimCounts, lookupListingByVin } from "@/lib/listing-source";
 // Widening ladder re-enabled 2026-08-16 (SYS-20260816-008). It was bypassed on
 // Aug 13 per André's request — "search itself needs to work correctly before any
 // widening logic runs on top of it." That precondition is now met: the stage-2
@@ -2634,7 +2634,7 @@ const handler = createMcpHandler((server) => {
 
       const alternativesText =
         cards.length === 0 && !serviceFailureMessage && !zipLikelyInvalid && !rawResult.error
-          ? await buildNoResultsAlternatives(effectiveQuery, searchListingsLean, { trim: typeof input.trimRequired === "string" ? input.trimRequired : undefined, trimFacets: () => getTrimFacets(effectiveQuery), modelFacets: () => getModelFacets({ ...effectiveQuery, model: undefined, priceMin: undefined, priceMax: undefined, zip: undefined, state: undefined, radius: undefined }), unmet: input.electrificationRequirement === "required" ? (wantedDriveClasses(input.drivetrain) ? `as a ${electrificationWords(input.electrificationTypes)} car with ${String(input.drivetrain)} drive, as you asked` : "as the electric or hybrid car you asked for") : undefined })
+          ? await buildNoResultsAlternatives(effectiveQuery, searchListingsLean, { trim: typeof input.trimRequired === "string" ? input.trimRequired : undefined, trimFacets: () => getTrimFacets(effectiveQuery), noTrimCounts: () => getNoTrimCounts(effectiveQuery), modelFacets: () => getModelFacets({ ...effectiveQuery, model: undefined, priceMin: undefined, priceMax: undefined, zip: undefined, state: undefined, radius: undefined }), unmet: input.electrificationRequirement === "required" ? (wantedDriveClasses(input.drivetrain) ? `as a ${electrificationWords(input.electrificationTypes)} car with ${String(input.drivetrain)} drive, as you asked` : "as the electric or hybrid car you asked for") : undefined })
           : "";
 
       const thinAreaRadius = input.radiusMiles ?? 50;
